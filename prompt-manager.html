@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圖片提示詞管理庫</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap');
+  :root {
+    --ink:#1a1a2e;--paper:#f7f5f0;--accent:#7c5cbf;--accent2:#e85d75;
+    --muted:#9896a4;--card-bg:#ffffff;--border:#e2dff0;
+    --tag-bg:#ede9f8;--tag-text:#6244aa;--success:#2cb67d;--del:#e85d75;--step-bg:#faf9ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Noto Sans TC',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;}
+  header{background:var(--ink);padding:18px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(26,26,46,.3);}
+  .logo{font-family:'Space Mono',monospace;font-size:1.1rem;color:#fff;letter-spacing:.05em;}
+  .logo span{color:var(--accent);}
+  .header-stats{font-family:'Space Mono',monospace;font-size:.75rem;color:var(--muted);}
+  .container{max-width:1140px;margin:0 auto;padding:32px 24px 64px;}
+
+  /* form */
+  .add-card{background:var(--card-bg);border:2px solid var(--accent);border-radius:16px;padding:28px;margin-bottom:36px;box-shadow:0 4px 24px rgba(124,92,191,.1);}
+  .add-card>h2{font-size:1rem;font-weight:700;color:var(--accent);margin-bottom:18px;letter-spacing:.03em;text-transform:uppercase;}
+  .form-row{margin-bottom:14px;}
+  .form-row label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:5px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;}
+  textarea,input[type="text"]{width:100%;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;font-family:'Noto Sans TC',sans-serif;font-size:.95rem;color:var(--ink);background:var(--paper);transition:border-color .2s;resize:vertical;}
+  textarea:focus,input[type="text"]:focus{outline:none;border-color:var(--accent);background:#fff;}
+  .form-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+
+  /* mode toggle */
+  .mode-toggle{display:flex;border:1.5px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:22px;width:fit-content;}
+  .mode-btn{padding:9px 22px;font-size:.88rem;font-weight:700;cursor:pointer;border:none;background:transparent;color:var(--muted);font-family:'Noto Sans TC',sans-serif;transition:all .15s;}
+  .mode-btn.active{background:var(--accent);color:#fff;}
+
+  /* single img input */
+  .img-input-box{border:1.5px solid var(--border);border-radius:10px;overflow:hidden;background:var(--paper);}
+  .img-tabs{display:flex;border-bottom:1.5px solid var(--border);}
+  .img-tab{flex:1;padding:7px;font-size:.75rem;font-weight:700;text-align:center;cursor:pointer;color:var(--muted);background:transparent;border:none;font-family:'Noto Sans TC',sans-serif;transition:all .15s;}
+  .img-tab.active{color:var(--accent);background:var(--card-bg);border-bottom:2px solid var(--accent);margin-bottom:-1.5px;}
+  .img-tab-panel{display:none;padding:10px;}
+  .img-tab-panel.active{display:block;}
+  .url-row{display:flex;gap:7px;}
+  .url-row input{flex:1;font-size:.85rem;}
+  .btn-url-load{padding:0 12px;height:42px;border-radius:8px;border:1.5px solid var(--accent);background:var(--tag-bg);color:var(--accent);font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap;font-family:'Noto Sans TC',sans-serif;transition:all .15s;flex-shrink:0;}
+  .btn-url-load:hover{background:var(--accent);color:#fff;}
+  .img-upload-zone{border:2px dashed var(--border);border-radius:8px;cursor:pointer;transition:border-color .2s,background .2s;position:relative;overflow:hidden;}
+  .img-upload-zone:hover,.img-upload-zone.drag-over{border-color:var(--accent);background:#f0ecfc;}
+  .img-upload-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:none;padding:0;background:none;}
+  .img-upload-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 8px;gap:5px;pointer-events:none;}
+  .img-upload-placeholder .uicon{font-size:1.4rem;}
+  .img-upload-placeholder p{font-size:.76rem;color:var(--muted);text-align:center;}
+  .img-preview-wrap{position:relative;width:100%;padding-top:56%;display:none;}
+  .img-preview-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:6px;cursor:zoom-in;}
+  .img-remove-btn{position:absolute;top:5px;right:5px;background:rgba(26,26,46,.7);color:#fff;border:none;border-radius:5px;width:24px;height:24px;cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;z-index:2;}
+  .img-remove-btn:hover{background:var(--del);}
+  .img-err{font-size:.72rem;color:var(--del);margin-top:4px;display:none;}
+
+  /* ── Multi-image gallery (for step input/output) ── */
+  .mgallery{border:1.5px solid var(--border);border-radius:10px;padding:10px;background:var(--paper);}
+  .mgallery-label{font-size:.72rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px;}
+  .mgallery-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
+  .mgallery-thumb{position:relative;width:80px;height:80px;border-radius:8px;overflow:hidden;flex-shrink:0;background:var(--border);}
+  .mgallery-thumb img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block;}
+  .mgallery-thumb .rm{position:absolute;top:2px;right:2px;background:rgba(26,26,46,.75);color:#fff;border:none;border-radius:4px;width:20px;height:20px;cursor:pointer;font-size:.7rem;display:flex;align-items:center;justify-content:center;}
+  .mgallery-thumb .rm:hover{background:var(--del);}
+  .mgallery-add-row{display:flex;gap:7px;align-items:center;}
+  .mgallery-add-row input[type="text"]{font-size:.82rem;padding:8px 10px;}
+  .mgallery-btn{padding:0 10px;height:36px;border-radius:7px;border:1.5px solid var(--accent);background:var(--tag-bg);color:var(--accent);font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap;font-family:'Noto Sans TC',sans-serif;transition:all .15s;flex-shrink:0;}
+  .mgallery-btn:hover{background:var(--accent);color:#fff;}
+  .mgallery-upload-btn{padding:0 10px;height:36px;border-radius:7px;border:1.5px dashed var(--border);background:transparent;color:var(--muted);font-size:.78rem;font-weight:700;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s;white-space:nowrap;position:relative;overflow:hidden;flex-shrink:0;}
+  .mgallery-upload-btn input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:none;padding:0;}
+  .mgallery-upload-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .mgallery-empty{font-size:.75rem;color:#bbb;font-style:italic;margin-bottom:6px;}
+
+  /* steps */
+  .steps-wrap{display:flex;flex-direction:column;margin-bottom:18px;}
+  .step-block{border:1.5px solid var(--border);border-radius:12px;background:var(--step-bg);overflow:hidden;}
+  .step-connector{display:flex;align-items:center;justify-content:center;height:32px;position:relative;}
+  .step-connector::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--border);transform:translateX(-50%);}
+  .step-connector-icon{background:var(--card-bg);border:1.5px solid var(--border);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--muted);z-index:1;position:relative;}
+  .step-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--tag-bg);border-bottom:1.5px solid var(--border);}
+  .step-label{font-size:.8rem;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px;}
+  .step-num{background:var(--accent);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;flex-shrink:0;}
+  .step-del-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem;padding:3px 8px;border-radius:6px;transition:all .15s;font-family:'Noto Sans TC',sans-serif;}
+  .step-del-btn:hover{background:#fce8ec;color:var(--del);}
+  .step-body{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .step-prompt-wrap{grid-column:1/-1;}
+  .step-note-wrap{grid-column:1/-1;}
+  .step-col-label{font-size:.75rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:7px;}
+  .add-step-btn{width:100%;padding:10px;border:2px dashed var(--border);border-radius:10px;background:transparent;color:var(--muted);font-size:.88rem;font-weight:700;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s;margin-top:8px;}
+  .add-step-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--tag-bg);}
+
+  /* buttons */
+  .btn-row{display:flex;gap:10px;margin-top:18px;}
+  .btn{padding:10px 24px;border-radius:8px;font-size:.9rem;font-weight:700;cursor:pointer;border:none;transition:all .15s;font-family:'Noto Sans TC',sans-serif;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:#6344af;transform:translateY(-1px);}
+  .btn-secondary{background:transparent;color:var(--muted);border:1.5px solid var(--border);}
+  .btn-secondary:hover{border-color:var(--muted);color:var(--ink);}
+
+  /* toolbar */
+  .toolbar{display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap;align-items:center;}
+  .search-wrap{flex:1;min-width:200px;position:relative;}
+  .search-wrap input{padding-left:38px;}
+  .search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:1rem;pointer-events:none;}
+  .sort-select{border:1.5px solid var(--border);border-radius:10px;padding:11px 14px;font-size:.88rem;color:var(--ink);background:var(--paper);cursor:pointer;font-family:'Noto Sans TC',sans-serif;}
+  .view-toggle{display:flex;gap:4px;}
+  .view-btn{width:38px;height:38px;border-radius:8px;border:1.5px solid var(--border);background:var(--paper);cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+  .view-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .filter-tags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;min-height:28px;}
+  .filter-tag{background:var(--tag-bg);color:var(--tag-text);border:1.5px solid var(--border);border-radius:20px;padding:4px 14px;font-size:.8rem;cursor:pointer;font-weight:500;transition:all .15s;}
+  .filter-tag:hover,.filter-tag.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+
+  /* cards */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;}
+  .card{background:var(--card-bg);border:1.5px solid var(--border);border-radius:14px;overflow:hidden;position:relative;transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column;}
+  .card:hover{transform:translateY(-3px);box-shadow:0 8px 32px rgba(124,92,191,.13);border-color:var(--accent);}
+  .card-type-badge{position:absolute;top:10px;left:10px;z-index:2;background:rgba(26,26,46,.72);color:#fff;font-size:.68rem;font-weight:700;padding:3px 9px;border-radius:20px;letter-spacing:.04em;backdrop-filter:blur(4px);}
+  .card-thumb{width:100%;aspect-ratio:16/9;overflow:hidden;background:linear-gradient(135deg,#ede9f8 0%,#e2dff0 100%);position:relative;flex-shrink:0;cursor:pointer;}
+  .card-thumb img{width:100%;height:100%;object-fit:cover;transition:transform .3s;display:block;}
+  .card:hover .card-thumb img{transform:scale(1.04);}
+  .card-thumb-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.2rem;color:#c9c4e0;}
+  .card-thumb-overlay{position:absolute;inset:0;background:rgba(26,26,46,0);display:flex;align-items:center;justify-content:center;transition:background .2s;opacity:0;}
+  .card-thumb:hover .card-thumb-overlay{background:rgba(26,26,46,.45);opacity:1;}
+  .card-thumb-overlay span{color:#fff;font-size:.82rem;font-weight:700;}
+  /* strip for multi-step */
+  .card-thumb-strip{display:flex;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--paper);gap:1px;}
+  .card-thumb-strip-item{flex:1;overflow:hidden;position:relative;background:linear-gradient(135deg,#ede9f8,#e2dff0);cursor:pointer;}
+  .card-thumb-strip-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s;}
+  .card:hover .card-thumb-strip-item img{transform:scale(1.06);}
+  .card-thumb-strip-item .strip-label{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:rgba(26,26,46,.65);color:#fff;font-size:.6rem;font-weight:700;padding:1px 7px;border-radius:10px;white-space:nowrap;}
+  .strip-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:#c9c4e0;}
+  .card-body{padding:16px 18px;display:flex;flex-direction:column;gap:10px;flex:1;}
+  .card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .card-title{font-size:.95rem;font-weight:700;color:var(--ink);flex:1;line-height:1.4;}
+  .card-actions{display:flex;gap:5px;opacity:0;transition:opacity .15s;flex-shrink:0;}
+  .card:hover .card-actions{opacity:1;}
+  .icon-btn{width:28px;height:28px;border-radius:7px;border:none;cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;transition:background .15s;}
+  .edit-btn{background:var(--tag-bg);color:var(--tag-text);}.edit-btn:hover{background:var(--accent);color:#fff;}
+  .del-btn{background:#fce8ec;color:var(--del);}.del-btn:hover{background:var(--del);color:#fff;}
+  .copy-btn{background:#e4f7ef;color:var(--success);}.copy-btn:hover{background:var(--success);color:#fff;}
+  .star-btn{background:none;border:none;cursor:pointer;font-size:1rem;transition:transform .15s;flex-shrink:0;}
+  .star-btn:hover{transform:scale(1.3);}
+  .card-prompt{font-size:.82rem;color:#444;line-height:1.7;background:var(--paper);border-radius:8px;padding:10px 12px;font-family:'Space Mono',monospace;word-break:break-word;max-height:90px;overflow-y:auto;border-left:3px solid var(--accent);white-space:pre-wrap;}
+  .card-steps-summary{display:flex;flex-direction:column;gap:8px;}
+  .card-step-row{display:flex;flex-direction:column;gap:4px;}
+  .card-step-header{display:flex;align-items:center;gap:7px;}
+  .card-step-dot{width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .card-step-label{font-size:.75rem;font-weight:700;color:var(--accent);flex:1;}
+  .card-step-copy{background:#e4f7ef;color:var(--success);border:none;border-radius:5px;width:24px;height:24px;cursor:pointer;font-size:.72rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s;}
+  .card-step-copy:hover{background:var(--success);color:#fff;}
+  .card-step-prompt{font-size:.78rem;color:#555;line-height:1.6;font-family:'Space Mono',monospace;white-space:pre-wrap;word-break:break-word;background:var(--paper);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:7px 10px;max-height:80px;overflow-y:auto;}
+  .card-steps-more{font-size:.72rem;color:var(--muted);font-style:italic;}
+  .card-note{font-size:.8rem;color:var(--muted);line-height:1.6;font-style:italic;}
+  .card-footer{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:4px;}
+  .card-tags{display:flex;gap:5px;flex-wrap:wrap;}
+  .tag{background:var(--tag-bg);color:var(--tag-text);border-radius:20px;padding:2px 9px;font-size:.72rem;font-weight:500;cursor:pointer;}
+  .tag:hover{background:var(--accent);color:#fff;}
+  .card-date{font-size:.7rem;color:var(--muted);font-family:'Space Mono',monospace;white-space:nowrap;}
+  /* list view */
+  .list-view .grid{display:flex;flex-direction:column;gap:12px;}
+  .list-view .card{flex-direction:row;}
+  .list-view .card-thumb,.list-view .card-thumb-strip{width:160px;aspect-ratio:auto!important;height:110px;flex-shrink:0;border-radius:0;}
+  .list-view .card-body{padding:14px 16px;}
+  /* step gallery modal */
+  .sg-step{margin-bottom:16px;border:1.5px solid var(--border);border-radius:12px;overflow:hidden;}
+  .sg-step:last-child{margin-bottom:0;}
+  .sg-step-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--tag-bg);border-bottom:1.5px solid var(--border);}
+  .sg-step-num{background:var(--accent);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0;}
+  .sg-step-title{font-size:.85rem;font-weight:700;color:var(--accent);flex:1;}
+  .sg-step-copy{background:#e4f7ef;color:var(--success);border:none;border-radius:6px;padding:3px 10px;font-size:.75rem;font-weight:700;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s;}
+  .sg-step-copy:hover{background:var(--success);color:#fff;}
+  .sg-step-body{padding:14px;display:flex;flex-direction:column;gap:12px;}
+  .sg-img-row{display:flex;gap:14px;flex-wrap:wrap;}
+  .sg-img-group{display:flex;flex-direction:column;gap:6px;flex:1;min-width:120px;}
+  .sg-img-group-label{font-size:.72rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase;}
+  .sg-img-grid{display:flex;gap:6px;flex-wrap:wrap;}
+  .sg-img-thumb{width:90px;height:90px;border-radius:8px;overflow:hidden;background:var(--border);flex-shrink:0;cursor:zoom-in;}
+  .sg-img-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s;}
+  .sg-img-thumb:hover img{transform:scale(1.06);}
+  .sg-img-empty{font-size:.75rem;color:#bbb;font-style:italic;}
+  .sg-prompt-wrap{background:var(--paper);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:10px 12px;}
+  .sg-prompt-label{font-size:.72rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:5px;}
+  .sg-prompt-text{font-size:.82rem;color:#444;font-family:'Space Mono',monospace;white-space:pre-wrap;word-break:break-word;max-height:120px;overflow-y:auto;line-height:1.7;}
+  .sg-note{font-size:.78rem;color:var(--muted);font-style:italic;}
+  /* lightbox */
+  .lightbox{display:none;position:fixed;inset:0;background:rgba(10,10,20,.92);z-index:400;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;}
+  .lightbox.open{display:flex;}
+  .lightbox img{max-width:90vw;max-height:88vh;border-radius:8px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.5);cursor:default;}
+  .lightbox-close{position:absolute;top:18px;right:22px;background:none;border:none;color:#fff;font-size:2rem;cursor:pointer;}
+  /* empty */
+  .empty{text-align:center;padding:80px 20px;color:var(--muted);}
+  .empty-icon{font-size:3.5rem;margin-bottom:16px;}
+  /* overlay/modal */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(26,26,46,.55);z-index:200;align-items:center;justify-content:center;padding:20px;}
+  .overlay.open{display:flex;}
+  .modal{background:var(--card-bg);border-radius:16px;padding:32px;width:100%;max-width:780px;max-height:90vh;overflow-y:auto;box-shadow:0 16px 64px rgba(26,26,46,.3);}
+  .modal h2{font-size:1.1rem;margin-bottom:24px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em;}
+  /* toast */
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;font-size:.9rem;opacity:0;transform:translateY(12px);transition:all .25s;z-index:500;pointer-events:none;}
+  .toast.show{opacity:1;transform:translateY(0);}
+  ::-webkit-scrollbar{width:6px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  /* ── Tablet (≤900px) ── */
+  @media(max-width:900px){
+    .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));}
+    .modal{padding:24px;}
+    .sg-img-thumb{width:76px;height:76px;}
+  }
+
+  /* ── Mobile (≤640px) ── */
+  @media(max-width:640px){
+    /* header */
+    header{padding:12px 16px;}
+    .logo{font-size:.95rem;}
+    .header-stats{font-size:.68rem;}
+
+    /* container */
+    .container{padding:16px 12px 72px;}
+
+    /* add form */
+    .add-card{padding:16px 14px;border-radius:12px;margin-bottom:20px;}
+    .add-card>h2{font-size:.88rem;margin-bottom:14px;}
+    .form-cols{grid-template-columns:1fr;}
+    .form-row label{font-size:.72rem;}
+    textarea,input[type="text"]{font-size:.9rem;padding:10px 12px;}
+
+    /* mode toggle — full width */
+    .mode-toggle{width:100%;}
+    .mode-btn{flex:1;padding:10px 8px;font-size:.82rem;}
+
+    /* single mode: stack image + prompt */
+    #single-mode .form-cols{grid-template-columns:1fr;}
+
+    /* image input box */
+    .img-tab{font-size:.7rem;padding:6px;}
+    .btn-url-load{font-size:.75rem;padding:0 10px;height:38px;}
+    .url-row input{font-size:.82rem;}
+
+    /* mgallery */
+    .mgallery{padding:8px;}
+    .mgallery-thumb{width:68px;height:68px;}
+    .mgallery-add-row{flex-wrap:wrap;gap:6px;}
+    .mgallery-add-row input[type="text"]{width:100%;flex:none;}
+    .mgallery-btn,.mgallery-upload-btn{height:34px;font-size:.75rem;flex:1;}
+
+    /* steps */
+    .step-body{grid-template-columns:1fr!important;padding:12px;}
+    .step-header{padding:9px 12px;}
+    .step-label{font-size:.75rem;}
+    .step-del-btn{font-size:.78rem;padding:3px 7px;}
+    .add-step-btn{font-size:.82rem;padding:9px;}
+
+    /* toolbar */
+    .toolbar{gap:8px;}
+    .search-wrap{min-width:0;flex:1;}
+    .sort-select{font-size:.8rem;padding:9px 10px;}
+    .view-btn{width:34px;height:34px;font-size:.88rem;}
+
+    /* cards */
+    .grid{grid-template-columns:1fr;gap:14px;}
+    .card-actions{opacity:1;}/* always visible on touch */
+    .card-body{padding:12px 14px;gap:8px;}
+    .card-title{font-size:.88rem;}
+    .card-prompt{font-size:.78rem;max-height:80px;}
+    .card-step-prompt{font-size:.74rem;max-height:70px;}
+    .card-footer{flex-wrap:wrap;gap:4px;}
+
+    /* list view — force card view on mobile */
+    .list-view .card{flex-direction:column;}
+    .list-view .card-thumb{width:100%;height:auto;aspect-ratio:16/9;}
+    .list-view .card-body{padding:12px 14px;}
+
+    /* btn row */
+    .btn-row{flex-direction:column;gap:8px;}
+    .btn{width:100%;text-align:center;padding:12px;}
+
+    /* modals */
+    .overlay{padding:10px;}
+    .modal{padding:18px 14px;border-radius:12px;max-height:95vh;}
+    .modal h2{font-size:.95rem;margin-bottom:16px;}
+
+    /* step gallery modal */
+    .sg-step-header{padding:9px 12px;flex-wrap:wrap;gap:6px;}
+    .sg-step-title{font-size:.78rem;min-width:0;}
+    .sg-step-copy{font-size:.7rem;padding:3px 8px;}
+    .sg-step-body{padding:10px;gap:10px;}
+    .sg-img-row{flex-direction:column;gap:10px;}
+    .sg-img-group{min-width:0;}
+    .sg-img-thumb{width:72px;height:72px;}
+    .sg-prompt-text{font-size:.78rem;max-height:100px;}
+
+    /* toast — bottom center on mobile */
+    .toast{left:12px;right:12px;bottom:16px;text-align:center;font-size:.82rem;}
+
+    /* filter tags */
+    .filter-tags{gap:6px;}
+    .filter-tag{font-size:.74rem;padding:3px 11px;}
+  }
+
+  /* ── Very small (≤380px) ── */
+  @media(max-width:380px){
+    .mgallery-thumb{width:58px;height:58px;}
+    .sg-img-thumb{width:62px;height:62px;}
+    .mode-btn{font-size:.76rem;padding:9px 4px;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">✦ <span>PROMPT</span>VAULT</div>
+  <div class="header-stats" id="headerStats">0 筆記錄</div>
+</header>
+<div class="container">
+
+  <!-- Add Form -->
+  <div class="add-card">
+    <h2>＋ 新增記錄</h2>
+    <div class="form-cols" style="margin-bottom:14px">
+      <div class="form-row" style="margin-bottom:0"><label>標題（選填）</label><input type="text" id="inp-title" placeholder="例：產品海報視覺"></div>
+      <div class="form-row" style="margin-bottom:0"><label>標籤（逗號分隔）</label><input type="text" id="inp-tags" placeholder="例：海報, 人物, 夜景"></div>
+    </div>
+    <div class="form-row"><label>整體備註</label><input type="text" id="inp-note" placeholder="這組圖的用途或說明…"></div>
+    <div style="margin-bottom:6px">
+      <div class="form-row"><label>生圖類型</label></div>
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="mode-btn-single" onclick="setMode('single')">🖼 單次生圖</button>
+        <button class="mode-btn" id="mode-btn-multi" onclick="setMode('multi')">🔗 多步驟生圖</button>
+      </div>
+    </div>
+    <!-- single -->
+    <div id="single-mode">
+      <div class="form-cols">
+        <div class="form-row"><label>生成圖片</label><div id="single-img-box"></div></div>
+        <div class="form-row" style="display:flex;flex-direction:column">
+          <label>提示詞 Prompt *</label>
+          <textarea id="single-prompt" rows="5" placeholder="貼上你在 GPT 使用的圖片生成描述詞…" style="flex:1"></textarea>
+        </div>
+      </div>
+    </div>
+    <!-- multi -->
+    <div id="multi-mode" style="display:none">
+      <div class="steps-wrap" id="steps-container"></div>
+      <button class="add-step-btn" onclick="addStep('steps-container')">＋ 新增步驟</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveRecord()">儲存記錄</button>
+      <button class="btn btn-secondary" onclick="clearForm()">清除</button>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="search" placeholder="搜尋標題或提示詞…" oninput="renderCards()">
+    </div>
+    <select class="sort-select" id="sort" onchange="renderCards()">
+      <option value="newest">最新優先</option><option value="oldest">最舊優先</option>
+      <option value="starred">收藏優先</option><option value="title">標題 A–Z</option>
+    </select>
+    <div class="view-toggle">
+      <button class="view-btn active" id="btn-grid" onclick="setView('grid')" title="格狀">⊞</button>
+      <button class="view-btn" id="btn-list" onclick="setView('list')" title="列表">☰</button>
+    </div>
+  </div>
+  <div class="filter-tags" id="filterTags"></div>
+  <div id="mainWrap">
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" style="display:none"><div class="empty-icon">🖼️</div><p>還沒有記錄<br>在上方新增第一筆吧！</p></div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <h2>✏️ 編輯記錄</h2>
+    <input type="hidden" id="edit-id">
+    <div class="form-cols" style="margin-bottom:14px">
+      <div class="form-row" style="margin-bottom:0"><label>標題</label><input type="text" id="edit-title"></div>
+      <div class="form-row" style="margin-bottom:0"><label>標籤</label><input type="text" id="edit-tags"></div>
+    </div>
+    <div class="form-row"><label>整體備註</label><input type="text" id="edit-note"></div>
+    <div id="edit-single-mode">
+      <div class="form-cols">
+        <div class="form-row"><label>生成圖片</label><div id="edit-single-img-box"></div></div>
+        <div class="form-row" style="display:flex;flex-direction:column">
+          <label>提示詞 *</label><textarea id="edit-single-prompt" rows="5" style="flex:1"></textarea>
+        </div>
+      </div>
+    </div>
+    <div id="edit-multi-mode" style="display:none">
+      <div class="steps-wrap" id="edit-steps-container"></div>
+      <button class="add-step-btn" onclick="addStep('edit-steps-container')">＋ 新增步驟</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="updateRecord()">更新儲存</button>
+      <button class="btn btn-secondary" onclick="closeModalDirect()">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Step Gallery Modal -->
+<div class="overlay" id="step-gallery-overlay" onclick="closeStepGallery(event)">
+  <div class="modal" id="step-gallery-modal" style="max-width:860px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+      <h2 style="margin-bottom:0" id="step-gallery-title">🔗 生圖過程</h2>
+      <button onclick="closeStepGalleryDirect()" style="background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--muted)">✕</button>
+    </div>
+    <div id="step-gallery-body"></div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close">✕</button>
+  <img id="lightbox-img" src="" alt="" onclick="event.stopPropagation()">
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STORE_KEY='promptvault_v5';
+let activeTag=null,currentView='grid',currentMode='single';
+let stepCounter=0;
+// imgStore[key] = array of src strings (for mgallery) OR single src (for single mode)
+const imgStore={};
+
+function load(){try{return JSON.parse(localStorage.getItem(STORE_KEY))||[];}catch{return[];}}
+function save(d){localStorage.setItem(STORE_KEY,JSON.stringify(d));}
+function genId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function toast(msg,dur=2200){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),dur);
+}
+
+/* ── Mode ── */
+function setMode(m){
+  currentMode=m;
+  document.getElementById('single-mode').style.display=m==='single'?'':'none';
+  document.getElementById('multi-mode').style.display=m==='multi'?'':'none';
+  document.getElementById('mode-btn-single').classList.toggle('active',m==='single');
+  document.getElementById('mode-btn-multi').classList.toggle('active',m==='multi');
+}
+
+/* ── Single image box ── */
+function buildImgBox(containerId,imgKey){
+  const c=document.getElementById(containerId);if(!c)return;
+  c.innerHTML=`
+    <div class="img-input-box" id="box-${imgKey}">
+      <div class="img-tabs">
+        <button class="img-tab active" onclick="switchImgTab('${imgKey}','url')">🔗 網址</button>
+        <button class="img-tab" onclick="switchImgTab('${imgKey}','upload')">⬆ 上傳</button>
+      </div>
+      <div class="img-tab-panel active" id="${imgKey}-panel-url">
+        <div class="url-row">
+          <input type="text" id="${imgKey}-url" placeholder="https://… 圖片網址" oninput="clearImgErr('${imgKey}')">
+          <button class="btn-url-load" onclick="loadImgUrl('${imgKey}')">預覽</button>
+        </div>
+        <div class="img-err" id="${imgKey}-err">⚠️ 無法載入此網址</div>
+        <div class="img-preview-wrap" id="${imgKey}-preview" style="margin-top:7px">
+          <img id="${imgKey}-img" src="" alt="" onerror="onImgErr('${imgKey}')" onclick="openLightbox(this.src)">
+          <button class="img-remove-btn" onclick="removeImg(event,'${imgKey}')">✕</button>
+        </div>
+      </div>
+      <div class="img-tab-panel" id="${imgKey}-panel-upload">
+        <div class="img-upload-zone" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'${imgKey}')">
+          <input type="file" accept="image/*" onchange="onFileChange(event,'${imgKey}')">
+          <div class="img-upload-placeholder"><div class="uicon">🖼️</div><p>點擊或拖曳上傳</p></div>
+        </div>
+      </div>
+    </div>`;
+  imgStore[imgKey]=null;
+}
+function switchImgTab(key,tab){
+  ['url','upload'].forEach(t=>document.getElementById(`${key}-panel-${t}`)?.classList.toggle('active',t===tab));
+  const box=document.getElementById(`box-${key}`);
+  if(box){const tabs=box.querySelectorAll('.img-tab');tabs[0]?.classList.toggle('active',tab==='url');tabs[1]?.classList.toggle('active',tab==='upload');}
+}
+function clearImgErr(key){const e=document.getElementById(`${key}-err`);if(e)e.style.display='none';}
+function loadImgUrl(key){const url=document.getElementById(`${key}-url`)?.value.trim();if(url)showImgPreview(key,url);}
+function onImgErr(key){hideImgPreview(key);const e=document.getElementById(`${key}-err`);if(e)e.style.display='block';imgStore[key]=null;}
+function showImgPreview(key,src){
+  const w=document.getElementById(`${key}-preview`),i=document.getElementById(`${key}-img`);
+  if(!w||!i)return;w.style.display='block';i.src=src;imgStore[key]=src;
+}
+function hideImgPreview(key){
+  const w=document.getElementById(`${key}-preview`),i=document.getElementById(`${key}-img`);
+  if(w)w.style.display='none';if(i)i.src='';imgStore[key]=null;
+  const fi=document.querySelector(`#box-${key} input[type=file]`);if(fi)fi.value='';
+}
+function removeImg(e,key){e.stopPropagation();e.preventDefault();hideImgPreview(key);const ui=document.getElementById(`${key}-url`);if(ui)ui.value='';}
+function onDragOver(e){e.preventDefault();e.currentTarget.classList.add('drag-over');}
+function onDragLeave(e){e.currentTarget.classList.remove('drag-over');}
+function onDrop(e,key){e.preventDefault();e.currentTarget.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))processFile(f,key);}
+function onFileChange(e,key){const f=e.target.files[0];if(f)processFile(f,key);}
+function processFile(file,key){
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>{
+      const MAX=900;let w=img.width,h=img.height;
+      if(w>MAX){h=Math.round(h*MAX/w);w=MAX;}
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      showImgPreview(key,c.toDataURL('image/jpeg',.85));
+    };img.src=ev.target.result;
+  };reader.readAsDataURL(file);
+}
+
+/* ── Multi-image gallery ── */
+// mgStore[galleryId] = [src, src, ...]
+const mgStore={};
+
+function buildMgallery(containerId, galleryId, labelText, initImages=[]){
+  const c=document.getElementById(containerId);if(!c)return;
+  mgStore[galleryId]=initImages.slice();
+  renderMgallery(containerId,galleryId,labelText);
+}
+
+function renderMgallery(containerId, galleryId, labelText){
+  const c=document.getElementById(containerId);if(!c)return;
+  const imgs=mgStore[galleryId]||[];
+  const thumbsHtml=imgs.length===0
+    ? `<div class="mgallery-empty">尚未新增圖片</div>`
+    : imgs.map((src,i)=>`
+        <div class="mgallery-thumb">
+          <img src="${escHtml(src)}" alt="" onclick="openLightbox('${escHtml(src)}')" onerror="this.style.opacity=.3">
+          <button class="rm" onclick="mgRemove('${galleryId}','${containerId}','${labelText}',${i})">✕</button>
+        </div>`).join('');
+  const uid=galleryId.replace(/[^a-z0-9]/gi,'_');
+  c.innerHTML=`
+    <div class="mgallery">
+      <div class="mgallery-label">${escHtml(labelText)}</div>
+      <div class="mgallery-grid" id="${uid}-grid">${thumbsHtml}</div>
+      <div class="mgallery-add-row">
+        <input type="text" id="${uid}-urlinp" placeholder="貼上圖片網址…">
+        <button class="mgallery-btn" onclick="mgAddUrl('${galleryId}','${containerId}','${labelText}','${uid}')">＋ 新增</button>
+        <label class="mgallery-upload-btn">⬆ 上傳
+          <input type="file" accept="image/*" multiple onchange="mgUpload(event,'${galleryId}','${containerId}','${labelText}')">
+        </label>
+      </div>
+    </div>`;
+}
+
+function mgAddUrl(galleryId,containerId,labelText,uid){
+  const inp=document.getElementById(`${uid}-urlinp`);
+  const url=inp?.value.trim();if(!url)return;
+  mgStore[galleryId].push(url);
+  inp.value='';
+  renderMgallery(containerId,galleryId,labelText);
+}
+
+function mgUpload(e,galleryId,containerId,labelText){
+  const files=[...e.target.files];
+  let done=0;
+  files.forEach(file=>{
+    if(!file.type.startsWith('image/'))return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const img=new Image();
+      img.onload=()=>{
+        const MAX=900;let w=img.width,h=img.height;
+        if(w>MAX){h=Math.round(h*MAX/w);w=MAX;}
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        mgStore[galleryId].push(cv.toDataURL('image/jpeg',.85));
+        done++;
+        if(done===files.length)renderMgallery(containerId,galleryId,labelText);
+      };img.src=ev.target.result;
+    };reader.readAsDataURL(file);
+  });
+}
+
+function mgRemove(galleryId,containerId,labelText,idx){
+  mgStore[galleryId].splice(idx,1);
+  renderMgallery(containerId,galleryId,labelText);
+}
+
+/* ── Steps ── */
+function addStep(containerId, data={}){
+  const container=document.getElementById(containerId);
+  const idx=container.querySelectorAll('.step-block').length+1;
+  const sid='step_'+(++stepCounter);
+  if(idx>1){
+    const conn=document.createElement('div');conn.className='step-connector';
+    conn.innerHTML=`<div class="step-connector-icon">↓</div>`;container.appendChild(conn);
+  }
+  const block=document.createElement('div');block.className='step-block';block.dataset.sid=sid;
+  block.innerHTML=`
+    <div class="step-header">
+      <div class="step-label"><div class="step-num">${idx}</div>步驟 ${idx}</div>
+      <button class="step-del-btn" onclick="removeStep(this)">✕ 刪除</button>
+    </div>
+    <div class="step-body">
+      <div>
+        <div class="step-col-label">參考／輸入圖（傳給 GPT 的圖）</div>
+        <div id="${sid}-inimg-cont"></div>
+      </div>
+      <div>
+        <div class="step-col-label">本步驟生成結果圖</div>
+        <div id="${sid}-outimg-cont"></div>
+      </div>
+      <div class="step-note-wrap">
+        <label style="font-size:.75rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase;display:block;margin-bottom:5px;">步驟說明（選填）</label>
+        <textarea id="${sid}-note" rows="2" placeholder="這步在做什麼，例：生成視覺底圖">${data.note||''}</textarea>
+      </div>
+      <div class="step-prompt-wrap">
+        <label style="font-size:.75rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase;display:block;margin-bottom:5px;">提示詞 Prompt</label>
+        <textarea id="${sid}-prompt" rows="4" placeholder="這個步驟輸入給 GPT 的描述詞…">${data.prompt||''}</textarea>
+      </div>
+    </div>`;
+  container.appendChild(block);
+  buildMgallery(`${sid}-inimg-cont`,  `${sid}-in`,  '參考／輸入圖', data.inImages||[]);
+  buildMgallery(`${sid}-outimg-cont`, `${sid}-out`, '生成結果圖',   data.outImages||[]);
+  renumberSteps(container);
+  return sid;
+}
+
+function removeStep(btn){
+  const block=btn.closest('.step-block'),container=block.parentElement;
+  const prev=block.previousElementSibling;
+  if(prev&&prev.classList.contains('step-connector'))prev.remove();
+  else{const next=block.nextElementSibling;if(next&&next.classList.contains('step-connector'))next.remove();}
+  block.remove();renumberSteps(container);
+}
+function renumberSteps(container){
+  container.querySelectorAll('.step-block').forEach((b,i)=>{
+    const num=b.querySelector('.step-num'),lbl=b.querySelector('.step-label');
+    if(num)num.textContent=i+1;
+    if(lbl)lbl.childNodes[lbl.childNodes.length-1].textContent=` 步驟 ${i+1}`;
+  });
+}
+function collectSteps(containerId){
+  return [...document.getElementById(containerId).querySelectorAll('.step-block')].map(b=>{
+    const sid=b.dataset.sid;
+    return{
+      prompt:document.getElementById(`${sid}-prompt`)?.value.trim()||'',
+      note:document.getElementById(`${sid}-note`)?.value.trim()||'',
+      inImages: mgStore[`${sid}-in`]||[],
+      outImages:mgStore[`${sid}-out`]||[],
+    };
+  });
+}
+
+/* ── CRUD ── */
+function saveRecord(){
+  const isMulti=currentMode==='multi';
+  let record;
+  if(isMulti){
+    const steps=collectSteps('steps-container');
+    if(steps.length===0){toast('⚠️ 請至少新增一個步驟');return;}
+    if(steps.every(s=>!s.prompt)){toast('⚠️ 請至少填寫一個步驟的提示詞');return;}
+    record={type:'multi',steps};
+  }else{
+    const prompt=document.getElementById('single-prompt').value.trim();
+    if(!prompt){toast('⚠️ 請輸入提示詞內容');return;}
+    record={type:'single',prompt,image:imgStore['single-img']||null};
+  }
+  const data=load();
+  data.unshift({id:genId(),title:document.getElementById('inp-title').value.trim(),
+    tags:parseTags(document.getElementById('inp-tags').value),
+    note:document.getElementById('inp-note').value.trim(),
+    starred:false,created:new Date().toISOString(),...record});
+  save(data);clearForm();renderCards();toast('✅ 已儲存！');
+}
+function clearForm(){
+  ['inp-title','inp-tags','inp-note','single-prompt'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  hideImgPreview('single-img');
+  document.getElementById('steps-container').innerHTML='';
+  setMode('single');
+}
+function parseTags(str){return str.split(/[,，、]/).map(t=>t.trim()).filter(Boolean);}
+function deleteRecord(id){if(!confirm('確定刪除？'))return;save(load().filter(p=>p.id!==id));renderCards();toast('🗑️ 已刪除');}
+function toggleStar(id){const data=load();const p=data.find(x=>x.id===id);if(p)p.starred=!p.starred;save(data);renderCards();}
+function copyStepPrompt(e,id,stepIdx){
+  e.stopPropagation();
+  const p=load().find(x=>x.id===id);if(!p||!p.steps)return;
+  const prompt=p.steps[stepIdx]?.prompt||'';
+  navigator.clipboard.writeText(prompt).then(()=>toast(`📋 已複製步驟 ${stepIdx+1} 提示詞！`));
+}
+function copyAllPrompts(id){
+  const p=load().find(x=>x.id===id);if(!p)return;
+  const text=p.type==='multi'?p.steps.map((s,i)=>`【步驟${i+1}】\n${s.prompt}`).join('\n\n'):p.prompt;
+  navigator.clipboard.writeText(text).then(()=>toast('📋 已複製所有提示詞！'));
+}
+function openEdit(id){
+  const p=load().find(x=>x.id===id);if(!p)return;
+  document.getElementById('edit-id').value=p.id;
+  document.getElementById('edit-title').value=p.title||'';
+  document.getElementById('edit-tags').value=p.tags.join(', ');
+  document.getElementById('edit-note').value=p.note||'';
+  if(p.type==='multi'){
+    document.getElementById('edit-single-mode').style.display='none';
+    document.getElementById('edit-multi-mode').style.display='';
+    const cont=document.getElementById('edit-steps-container');cont.innerHTML='';
+    p.steps.forEach(s=>addStep('edit-steps-container',s));
+  }else{
+    document.getElementById('edit-single-mode').style.display='';
+    document.getElementById('edit-multi-mode').style.display='none';
+    document.getElementById('edit-single-prompt').value=p.prompt||'';
+    buildImgBox('edit-single-img-box','edit-single-img');
+    if(p.image){imgStore['edit-single-img']=p.image;showImgPreview('edit-single-img',p.image);}
+    else hideImgPreview('edit-single-img');
+  }
+  document.getElementById('overlay').classList.add('open');
+}
+function updateRecord(){
+  const id=document.getElementById('edit-id').value;
+  const data=load();const idx=data.findIndex(x=>x.id===id);if(idx<0)return;
+  const p=data[idx];
+  const base={title:document.getElementById('edit-title').value.trim(),tags:parseTags(document.getElementById('edit-tags').value),note:document.getElementById('edit-note').value.trim()};
+  if(p.type==='multi'){
+    data[idx]={...p,...base,steps:collectSteps('edit-steps-container')};
+  }else{
+    const prompt=document.getElementById('edit-single-prompt').value.trim();
+    if(!prompt){toast('⚠️ 提示詞不能為空');return;}
+    data[idx]={...p,...base,prompt,image:imgStore['edit-single-img']||null};
+  }
+  save(data);closeModalDirect();renderCards();toast('✏️ 已更新！');
+}
+function closeModal(e){if(e.target===document.getElementById('overlay'))closeModalDirect();}
+function closeModalDirect(){document.getElementById('overlay').classList.remove('open');}
+
+/* ── Step Gallery ── */
+function openStepGallery(id){
+  const p=load().find(x=>x.id===id);if(!p||p.type!=='multi')return;
+  document.getElementById('step-gallery-title').textContent=`🔗 生圖過程 — ${p.title||''}（${p.steps.length} 步驟）`;
+  document.getElementById('step-gallery-body').innerHTML=p.steps.map((s,i)=>{
+    const inImgs=(s.inImages||[]).map(src=>`<div class="sg-img-thumb"><img src="${escHtml(src)}" onclick="openLightbox('${escHtml(src)}')" onerror="this.style.opacity=.3"></div>`).join('');
+    const outImgs=(s.outImages||[]).map(src=>`<div class="sg-img-thumb"><img src="${escHtml(src)}" onclick="openLightbox('${escHtml(src)}')" onerror="this.style.opacity=.3"></div>`).join('');
+    return`<div class="sg-step">
+      <div class="sg-step-header">
+        <div class="sg-step-num">${i+1}</div>
+        <div class="sg-step-title">步驟 ${i+1}${s.note?' — '+escHtml(s.note):''}</div>
+        ${s.prompt?`<button class="sg-step-copy" onclick="copyStepPromptDirect('${escHtml(s.prompt.replace(/'/g,"\\'"))}',${i+1})">📋 複製提示詞</button>`:''}
+      </div>
+      <div class="sg-step-body">
+        <div class="sg-img-row">
+          <div class="sg-img-group">
+            <div class="sg-img-group-label">參考／輸入圖</div>
+            <div class="sg-img-grid">${inImgs||'<span class="sg-img-empty">無</span>'}</div>
+          </div>
+          <div class="sg-img-group">
+            <div class="sg-img-group-label">生成結果圖</div>
+            <div class="sg-img-grid">${outImgs||'<span class="sg-img-empty">無</span>'}</div>
+          </div>
+        </div>
+        ${s.prompt?`<div class="sg-prompt-wrap"><div class="sg-prompt-label">提示詞</div><div class="sg-prompt-text">${escHtml(s.prompt)}</div></div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('step-gallery-overlay').classList.add('open');
+}
+function closeStepGallery(e){if(e.target===document.getElementById('step-gallery-overlay'))closeStepGalleryDirect();}
+function closeStepGalleryDirect(){document.getElementById('step-gallery-overlay').classList.remove('open');}
+function copyStepPromptDirect(prompt,stepNum){
+  navigator.clipboard.writeText(prompt).then(()=>toast(`📋 已複製步驟 ${stepNum} 提示詞！`));
+}
+
+/* ── Lightbox ── */
+function openLightbox(src){if(!src)return;document.getElementById('lightbox-img').src=src;document.getElementById('lightbox').classList.add('open');}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeLightbox();closeModalDirect();closeStepGalleryDirect();}});
+
+/* ── View ── */
+function setView(v){
+  currentView=v;document.getElementById('mainWrap').className=v==='list'?'list-view':'';
+  document.getElementById('btn-grid').classList.toggle('active',v==='grid');
+  document.getElementById('btn-list').classList.toggle('active',v==='list');
+}
+function filterByTag(tag){activeTag=activeTag===tag?null:tag;renderCards();}
+
+/* ── Render ── */
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function renderCards(){
+  const data=load();
+  const q=document.getElementById('search').value.toLowerCase();
+  const sort=document.getElementById('sort').value;
+  const allTags=[...new Set(data.flatMap(p=>p.tags))].sort();
+  document.getElementById('filterTags').innerHTML=allTags.map(t=>
+    `<span class="filter-tag${activeTag===t?' active':''}" onclick="filterByTag('${escHtml(t)}')">#${escHtml(t)}</span>`).join('');
+  let list=data.filter(p=>{
+    const prompts=p.type==='multi'?p.steps.map(s=>s.prompt).join(' '):(p.prompt||'');
+    const mq=!q||prompts.toLowerCase().includes(q)||(p.title||'').toLowerCase().includes(q)||p.tags.some(t=>t.toLowerCase().includes(q));
+    return mq&&(!activeTag||p.tags.includes(activeTag));
+  });
+  if(sort==='newest')list.sort((a,b)=>b.created.localeCompare(a.created));
+  else if(sort==='oldest')list.sort((a,b)=>a.created.localeCompare(b.created));
+  else if(sort==='starred')list.sort((a,b)=>(b.starred?1:0)-(a.starred?1:0));
+  else if(sort==='title')list.sort((a,b)=>(a.title||'').localeCompare(b.title||''));
+  document.getElementById('headerStats').textContent=`${data.length} 筆記錄`;
+  const grid=document.getElementById('grid'),empty=document.getElementById('empty');
+  if(list.length===0){grid.innerHTML='';empty.style.display='block';}
+  else{empty.style.display='none';grid.innerHTML=list.map(cardHtml).join('');}
+}
+
+function cardHtml(p){
+  const date=new Date(p.created);
+  const dateStr=`${date.getFullYear()}/${String(date.getMonth()+1).padStart(2,'0')}/${String(date.getDate()).padStart(2,'0')}`;
+  const title=p.title||(p.type==='multi'?`${p.steps.length} 步驟生圖`:(p.prompt?.slice(0,30)+'…'||''));
+  const tags=p.tags.map(t=>`<span class="tag" onclick="filterByTag('${escHtml(t)}')">#${escHtml(t)}</span>`).join('');
+  let thumbHtml,bodyContent;
+  if(p.type==='multi'){
+    // Show only the final step's result image as the card thumbnail
+    const lastStep=p.steps[p.steps.length-1];
+    const finalSrc=(lastStep?.outImages&&lastStep.outImages[0])||(lastStep?.inImages&&lastStep.inImages[0])||null;
+    thumbHtml=`<div class="card-thumb" ${finalSrc?`onclick="openStepGallery('${p.id}')"`:''}>
+      ${finalSrc
+        ?`<img src="${escHtml(finalSrc)}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=card-thumb-placeholder>🖼️</div>'">
+           <div class="card-thumb-overlay"><span>🔍 查看過程</span></div>`
+        :`<div class="card-thumb-placeholder">🖼️</div>`}
+    </div>`;
+    const stepsPreview=p.steps.map((s,i)=>{
+      const prompt=s.prompt||'（無提示詞）';
+      const noteHtml=s.note?`<div style="font-size:.7rem;color:var(--muted);font-style:italic;margin-top:3px;">💬 ${escHtml(s.note)}</div>`:'';
+      return`<div class="card-step-row">
+        <div class="card-step-header">
+          <div class="card-step-dot">${i+1}</div>
+          <div class="card-step-label">步驟 ${i+1}</div>
+          <button class="card-step-copy" onclick="copyStepPrompt(event,'${p.id}',${i})" title="複製此步驟提示詞">📋</button>
+        </div>
+        <div class="card-step-prompt">${escHtml(prompt)}</div>
+        ${noteHtml}
+      </div>`;
+    }).join('');
+    bodyContent=`<div class="card-steps-summary">${stepsPreview}</div>`;
+  }else{
+    const img=p.image;
+    thumbHtml=`<div class="card-thumb" ${img?`onclick="openLightbox('${escHtml(img)}')"`:''}>
+      ${img?`<img src="${escHtml(img)}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=card-thumb-placeholder>🖼️</div>'">
+             <div class="card-thumb-overlay"><span>🔍 放大</span></div>`
+           :`<div class="card-thumb-placeholder">🖼️</div>`}
+    </div>`;
+    bodyContent=`<div class="card-prompt">${escHtml(p.prompt||'')}</div>`;
+  }
+  const badge=p.type==='multi'?`<div class="card-type-badge">🔗 ${p.steps.length} 步驟</div>`:'';
+  return`
+  <div class="card" id="card-${p.id}">
+    ${badge}${thumbHtml}
+    <div class="card-body">
+      <div class="card-header">
+        <div class="card-title">${escHtml(title)}</div>
+        <div class="card-actions">
+          <button class="icon-btn copy-btn" onclick="copyAllPrompts('${p.id}')" title="複製提示詞">📋</button>
+          <button class="icon-btn edit-btn" onclick="openEdit('${p.id}')" title="編輯">✏️</button>
+          <button class="icon-btn del-btn" onclick="deleteRecord('${p.id}')" title="刪除">🗑️</button>
+        </div>
+        <button class="star-btn" onclick="toggleStar('${p.id}')">${p.starred?'⭐':'☆'}</button>
+      </div>
+      ${bodyContent}
+      ${p.note?`<div class="card-note">💬 ${escHtml(p.note)}</div>`:''}
+      <div class="card-footer"><div class="card-tags">${tags}</div><div class="card-date">${dateStr}</div></div>
+    </div>
+  </div>`;
+}
+
+/* init */
+buildImgBox('single-img-box','single-img');
+buildImgBox('edit-single-img-box','edit-single-img');
+renderCards();
+</script>
+</body>
+</html>
